@@ -23,7 +23,7 @@ class ToDoApp:
             self.root,
             text="Joey's Task Checker",
             font=("Helvetica", 16, "bold"),
-            bg="#f0f0f0",
+            bg="#5377c5",
         )
         title_label.pack(pady=(12, 8))
 
@@ -63,11 +63,11 @@ class ToDoApp:
             self.root,
             text="No tasks added yet.",
             font=("Helvetica", 12),
-            bg="#f0f0f0",
+            bg="#5eb16c",
         )
         self.info_label.pack(pady=4)
 
-        button_frame = tk.Frame(self.root, bg="#f0f0f0")
+        button_frame = tk.Frame(self.root, bg="#bb1e1e")
         button_frame.pack(pady=(4, 12))
 
         delete_button = tk.Button(
@@ -101,6 +101,31 @@ class ToDoApp:
             font=("Helvetica", 12),
         )
         clear_button.pack(side=tk.LEFT, padx=5)
+        save_button = tk.Button(
+            button_frame,
+            text="Save to JSON",
+            command=self.save_To_JSON,
+            font=("Helvetica", 12),
+        )
+        save_button.pack(side=tk.LEFT, padx=5)
+
+    def save_To_JSON(self):
+        file_path = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Save tasks to JSON",
+            defaultextension=".json",
+            filetypes=(("JSON files", "*.json"), ("All files", "*.*")),
+        )
+        if not file_path:
+            return
+
+        data = {task["task"]: "Done" if task["done"] else "Pending" for task in self.task}
+        try:
+            with open(file_path, "w", encoding="utf-8") as file:
+                json.dump(data, file, indent=4)
+            messagebox.showinfo("Save Successful", f"Tasks saved to {file_path}")
+        except OSError as error:
+            messagebox.showerror("Save Error", f"Could not save tasks: {error}")
 
     def refresh_listbox(self):
         self.task_listbox.delete(0, tk.END)
