@@ -1,4 +1,14 @@
-{
-    "eat food": "Pending",
-    "study ccna": "Pending"
-}
+[
+    {
+        "task": "study CCNA",
+        "done": false,
+        "priority": "High",
+        "due_date": "2026-12-25"
+    },
+    {
+        "task": "play video-games",
+        "done": false,
+        "priority": "Low",
+        "due_date": ""
+    }
+]
