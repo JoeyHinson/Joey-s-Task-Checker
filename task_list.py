@@ -3,7 +3,6 @@
 
 import tkinter as tk
 from tkinter import messagebox
-from tkinter import filedialog
 from tkinter import ttk
 import json
 import os
@@ -16,6 +15,7 @@ class ToDoApp:
         self.root.geometry("700x550")
         self.root.minsize(600, 450)
         self.root.configure(bg="#f0f0f0")
+        self.tasks_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tasks.json")
 
         # Load the logo image
         try:
@@ -49,6 +49,7 @@ class ToDoApp:
         input_frame = tk.Frame(self.root, bg="#f0f0f0")
         input_frame.pack(fill=tk.X, padx=16, pady=8)
         input_frame.columnconfigure(0, weight=1)
+        input_frame.columnconfigure(1, weight=0)
 
         self.task_entry = tk.Entry(input_frame, font=("Helvetica", 12))
         self.task_entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
@@ -63,12 +64,12 @@ class ToDoApp:
                                     values=["Low", "Medium", "High"], state="readonly", width=10)
         priority_combo.grid(row=1, column=0, sticky="w", padx=(50, 0), pady=(5, 0))
 
-        # Due date entry
-        due_date_label = tk.Label(input_frame, text="Due Date (YYYY-MM-DD):", font=("Helvetica", 10), bg="#f0f0f0")
-        due_date_label.grid(row=2, column=0, sticky="w", padx=(0, 5), pady=(5, 0))
+        # Due date is optional
+        due_date_label = tk.Label(input_frame, text="Due Date (optional, YYYY-MM-DD):", font=("Helvetica", 10), bg="#f0f0f0")
+        due_date_label.grid(row=2, column=0, sticky="w", padx=(0, 30), pady=(5, 0))
         
         self.due_date_entry = tk.Entry(input_frame, font=("Helvetica", 10))
-        self.due_date_entry.grid(row=2, column=0, sticky="w", padx=(130, 0), pady=(5, 0))
+        self.due_date_entry.grid(row=2, column=0, sticky="w", padx=(210, 0), pady=(5, 0))
 
         add_button = tk.Button(
             input_frame,
@@ -161,29 +162,10 @@ class ToDoApp:
         save_button.pack(side=tk.LEFT, padx=5)
 
     def save_to_json(self):
-        file_path = filedialog.asksaveasfilename(
-            parent=self.root,
-            title="Save tasks to JSON",
-            defaultextension=".json",
-            filetypes=(("JSON files", "*.json"), ("All files", "*.*")),
-        )
-        if not file_path:
-            return
-
-        # Create a list of task dictionaries for saving
-        data = []
-        for task in self.task:
-            data.append({
-                "task": task["task"], 
-                "done": task["done"],
-                "priority": task["priority"],
-                "due_date": task["due_date"]
-            })
-        
         try:
-            with open(file_path, "w", encoding="utf-8") as file:
-                json.dump(data, file, indent=4)
-            messagebox.showinfo("Save Successful", f"Tasks saved to {file_path}")
+            with open(self.tasks_file, "w", encoding="utf-8") as file:
+                json.dump(self.task, file, indent=4)
+            messagebox.showinfo("Save Successful", f"Tasks saved to {self.tasks_file}")
         except OSError as error:
             messagebox.showerror("Save Error", f"Could not save tasks: {error}")
 
@@ -206,8 +188,7 @@ class ToDoApp:
             self.task_listbox.insert(tk.END, display_text)
             
             # Apply color to the item
-            if index <= self.task_listbox.size():
-                self.task_listbox.itemconfig(tk.END, bg=color)
+            self.task_listbox.itemconfig(tk.END, bg=color)
                 
         completed_count = sum(task["done"] for task in self.task)
         if self.task:
@@ -230,9 +211,13 @@ class ToDoApp:
         due_date = self.due_date_entry.get().strip()
         
         # Validate due date format if provided
-        if due_date and not self.is_valid_date(due_date):
-            messagebox.showwarning("Input Error", "Please enter a valid due date (YYYY-MM-DD).")
-            return
+        if due_date:
+            from datetime import datetime
+            try:
+                datetime.strptime(due_date, "%Y-%m-%d")
+            except ValueError:
+                messagebox.showwarning("Input Error", "Please enter a valid due date (YYYY-MM-DD).")
+                return
         
         # Create task with priority and due date
         task_data = {
@@ -246,15 +231,6 @@ class ToDoApp:
         self.task_entry.delete(0, tk.END)
         self.due_date_entry.delete(0, tk.END)
         self.refresh_listbox()
-
-    def is_valid_date(self, date_string):
-        """Validate date format YYYY-MM-DD"""
-        try:
-            from datetime import datetime
-            datetime.strptime(date_string, "%Y-%m-%d")
-            return True
-        except ValueError:
-            return False
 
     def mark_done(self):
         index = self.get_selected_index()
@@ -298,29 +274,17 @@ class ToDoApp:
             with open(file_path, "r", encoding="utf-8") as file:
                 data = json.load(file)
             
-            # Handle different JSON structures
-            if isinstance(data, list):
-                # List of task objects
-                for item in data:
-                    if isinstance(item, dict) and "task" in item:
-                        # Ensure all required fields are present
-                        task_data = {
-                            "task": item["task"],
-                            "done": item.get("done", False),
-                            "priority": item.get("priority", "Medium"),
-                            "due_date": item.get("due_date", "")
-                        }
-                        self.task.append(task_data)
-            elif isinstance(data, dict):
-                # Dictionary with tasks as keys and status as values (old format)
-                for task_name, status in data.items():
-                    if isinstance(status, str) and status.lower() in ["done", "pending"]:
-                        done = status.lower() == "done"
-                    else:
-                        done = False
-                    self.task.append({"task": task_name, "done": done, "priority": "Medium", "due_date": ""})
-            else:
-                raise ValueError("Expected a JSON array or object with tasks.")
+            if not isinstance(data, list):
+                raise ValueError("Expected a JSON array of tasks.")
+
+            for item in data:
+                if isinstance(item, dict) and "task" in item:
+                    self.task.append({
+                        "task": item["task"],
+                        "done": item.get("done", False),
+                        "priority": item.get("priority", "Medium"),
+                        "due_date": item.get("due_date", "")
+                    })
                 
         except (json.JSONDecodeError, UnicodeDecodeError, OSError, ValueError) as error:
             messagebox.showerror("Import Error", f"Could not import tasks: {error}")
